@@ -29,37 +29,38 @@ function createLinkedPackage(format: 'commonjs' | 'module') {
 }
 
 // These tests document existing cache boundaries, not additional freshness guarantees.
-describe.each(['cachebust', 'cachebust-off-thread'])('cache boundaries (%s)', (mode) => {
-  test.each(['utils', '../utils/index.cjs'])(
-    'reports a CommonJS dependency but does not re-evaluate it (%s)',
-    async (specifier) => {
-      const { dependency, entry } = createLinkedPackage('commonjs')
-      fs.writeFileSync(entry, `import '${specifier}'\n`)
+for (const mode of ['cachebust', 'cachebust-off-thread']) {
+  describe(`cache boundaries (${mode})`, () => {
+    for (const specifier of ['utils', '../utils/index.cjs']) {
+      test(`reports a CommonJS dependency but does not re-evaluate it (${specifier})`, async () => {
+        const { dependency, entry } = createLinkedPackage('commonjs')
+        fs.writeFileSync(entry, `import '${specifier}'\n`)
+
+        const { deps1, deps2, evalCount } = await runHarness([mode, entry])
+        expect(deps1).toEqual([dependency])
+        expect(deps2).toEqual([dependency])
+        // Tracking queries create fresh ESM URLs, but do not clear require.cache.
+        expect(evalCount).toBe(1)
+      })
+    }
+
+    test('does not track a workspace package reached through an installed parent', async () => {
+      const { entry, nodeModules } = createLinkedPackage('module')
+      const presetDir = path.join(nodeModules, 'preset')
+      fs.mkdirSync(presetDir)
+      fs.writeFileSync(
+        path.join(presetDir, 'package.json'),
+        JSON.stringify({ name: 'preset', type: 'module', exports: './index.js' }),
+      )
+      fs.writeFileSync(path.join(presetDir, 'index.js'), "import 'utils'\n")
+      fs.writeFileSync(entry, "import 'preset'\n")
 
       const { deps1, deps2, evalCount } = await runHarness([mode, entry])
-      expect(deps1).toEqual([dependency])
-      expect(deps2).toEqual([dependency])
-      // Tracking queries create fresh ESM URLs, but do not clear require.cache.
+      expect(deps1).toEqual([])
+      expect(deps2).toEqual([])
+      // The installed parent is untagged and remains in Node's shared cache,
+      // so its local child is outside the fresh graph too.
       expect(evalCount).toBe(1)
-    },
-  )
-
-  test('does not track a workspace package reached through an installed parent', async () => {
-    const { entry, nodeModules } = createLinkedPackage('module')
-    const presetDir = path.join(nodeModules, 'preset')
-    fs.mkdirSync(presetDir)
-    fs.writeFileSync(
-      path.join(presetDir, 'package.json'),
-      JSON.stringify({ name: 'preset', type: 'module', exports: './index.js' }),
-    )
-    fs.writeFileSync(path.join(presetDir, 'index.js'), "import 'utils'\n")
-    fs.writeFileSync(entry, "import 'preset'\n")
-
-    const { deps1, deps2, evalCount } = await runHarness([mode, entry])
-    expect(deps1).toEqual([])
-    expect(deps2).toEqual([])
-    // The installed parent is untagged and remains in Node's shared cache,
-    // so its local child is outside the fresh graph too.
-    expect(evalCount).toBe(1)
+    })
   })
-})
+}

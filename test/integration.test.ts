@@ -24,9 +24,8 @@ describe('deps tracking (native loader)', () => {
     expect(toRelPaths(dependencies)).toStrictEqual(['ignores/local.js'])
   })
 
-  test.each(['cachebust', 'cachebust-off-thread'])(
-    'tracks and re-evaluates a symlinked local package (%s)',
-    async (mode) => {
+  for (const mode of ['cachebust', 'cachebust-off-thread']) {
+    test(`tracks and re-evaluates a symlinked local package (${mode})`, async () => {
       const root = fs.realpathSync(
         fs.mkdtempSync(path.join(os.tmpdir(), 'fresh-import-workspace-')),
       )
@@ -56,8 +55,8 @@ describe('deps tracking (native loader)', () => {
       expect(deps1.sort()).toEqual(expected)
       expect(deps2.sort()).toEqual(expected)
       expect(evalCount).toBe(2)
-    },
-  )
+    })
+  }
 
   test('deduplicates a diamond dependency', async () => {
     const { dependencies } = await runHarness(['single', fixture('diamond/entry.js')])
