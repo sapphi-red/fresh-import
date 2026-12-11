@@ -1,5 +1,11 @@
 # fresh-import
 
+## 0.3.0
+
+### Minor Changes
+
+- [#20](https://github.com/sapphi-red/fresh-import/pull/20) [`6f13803`](https://github.com/sapphi-red/fresh-import/commit/6f13803476025406701ef0d50a73850601ae0d95) Thanks [@iAmNathanJ](https://github.com/iAmNathanJ)! - Track statically imported packages that resolve outside `node_modules`, including linked workspace packages. `freshImport()` now includes their files in `dependencies` and re-evaluates their ESM modules on each call. CommonJS dependencies continue to use Node's shared cache.
+
 ## 0.2.1
 
 ### Patch Changes
