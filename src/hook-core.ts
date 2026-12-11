@@ -1,5 +1,4 @@
 import type { ResolveFnOutput, ResolveHookContext } from 'node:module'
-import { fileURLToPath } from 'node:url'
 
 // A random value generated once per loaded module instance. Two copies of this
 // package loaded into one process (e.g. Vite bundles `fresh-import` while
@@ -73,26 +72,29 @@ export function trackResolved(
     return result
   }
 
+  const trackingMatch = queryRE.exec(context.parentURL)
+  if (!trackingMatch) return result
+
   // Node resolves workspace symlinks to their real paths by default. Track
   // those local files too, but leave installed packages in Node's shared cache.
   // Preserve the existing behavior for relative imports, even in node_modules.
-  if (
-    !relativeImportRE.test(specifier) &&
-    /[/\\]node_modules[/\\]/.test(fileURLToPath(result.url))
-  ) {
-    return result
+  if (!relativeImportRE.test(specifier)) {
+    try {
+      const pathname = decodeURI(new URL(result.url).pathname)
+      if (pathname.includes('/node_modules/')) return result
+    } catch {
+      // Custom loaders can use file: identifiers with unusable pathnames.
+      return result
+    }
   }
 
   // propagate the tracking query from the parent down to this dependency
-  const m = queryRE.exec(context.parentURL)
-  if (m) {
-    const [, id, contextFile] = m
-    onDependency(contextFile, result.url)
-    // append the tracking query, preserving any existing query
-    result.url = result.url.replace(
-      /(\?)|$/,
-      (_n, n1) => `?${queryName}=${id},${contextFile}${n1 === '?' ? '&' : ''}`,
-    )
-  }
+  const [, id, contextFile] = trackingMatch
+  onDependency(contextFile, result.url)
+  // append the tracking query, preserving any existing query
+  result.url = result.url.replace(
+    /(\?)|$/,
+    (_n, n1) => `?${queryName}=${id},${contextFile}${n1 === '?' ? '&' : ''}`,
+  )
   return result
 }

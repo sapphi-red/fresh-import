@@ -1,3 +1,5 @@
+import { Module } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { fixture, runHarness, toRelPaths } from './helpers.ts'
 
@@ -35,6 +37,18 @@ describe('deps tracking (native loader)', () => {
       ])
     })
   }
+
+  test.skipIf(!('registerHooks' in Module))(
+    'loads virtual file URLs provided by a custom resolver',
+    async () => {
+      const loader = pathToFileURL(fixture('ignores/virtual-loader.mjs')).href
+      const { dependencies } = await runHarness(
+        ['single', fixture('ignores/virtual-entry.js')],
+        ['--import', loader],
+      )
+      expect(dependencies).toStrictEqual([])
+    },
+  )
 
   for (const mode of ['cachebust', 'cachebust-off-thread']) {
     test(`tracks a symlinked workspace package and preserves dependency queries (${mode})`, async () => {
