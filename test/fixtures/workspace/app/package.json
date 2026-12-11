@@ -1,0 +1,10 @@
+{
+  "name": "@fixture/app",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fixture/preset": "file:../preset",
+    "@fixture/utils": "workspace:*",
+    "@fixture/utils-commonjs": "workspace:*"
+  }
+}

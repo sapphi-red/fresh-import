@@ -1,0 +1,5 @@
+packages:
+  # `.` needs to be included for Changesets
+  - .
+  - test/fixtures/workspace/app
+  - test/fixtures/workspace/my_node_modules/*

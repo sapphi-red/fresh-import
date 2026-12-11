@@ -14,8 +14,8 @@ export function fixture(...segments: string[]): string {
 }
 
 /** Spawn the harness in a clean `node` subprocess and parse its JSON stdout. */
-export async function runHarness(args: string[]): Promise<any> {
-  const { stdout } = await execFileAsync(process.execPath, [harnessPath, ...args])
+export async function runHarness(args: string[], nodeArgs: string[] = []): Promise<any> {
+  const { stdout } = await execFileAsync(process.execPath, [...nodeArgs, harnessPath, ...args])
   return JSON.parse(stdout)
 }
 
