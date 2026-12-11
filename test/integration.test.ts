@@ -1,7 +1,4 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { describe, expect, onTestFinished, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { fixture, runHarness, toRelPaths } from './helpers.ts'
 
 describe('deps tracking (native loader)', () => {
@@ -19,43 +16,64 @@ describe('deps tracking (native loader)', () => {
     ])
   })
 
-  test('ignores builtins and installed packages, tracks relative files', async () => {
-    const { dependencies } = await runHarness(['single', fixture('ignores/entry.js')])
-    expect(toRelPaths(dependencies)).toStrictEqual(['ignores/local.js'])
-  })
+  for (const mode of ['single', 'single-off-thread']) {
+    for (const { resolution, nodeArgs } of [
+      { resolution: 'default resolution', nodeArgs: [] },
+      { resolution: '--preserve-symlinks', nodeArgs: ['--preserve-symlinks'] },
+    ]) {
+      test(`ignores builtins, data URLs, and installed packages (${mode}, ${resolution})`, async () => {
+        const { dependencies } = await runHarness([mode, fixture('ignores/entry.js')], nodeArgs)
+        expect(toRelPaths(dependencies)).toStrictEqual(['ignores/local.js'])
+      })
+    }
+
+    test(`tracks relative imports into node_modules (${mode})`, async () => {
+      const { dependencies } = await runHarness([mode, fixture('ignores/relative-entry.js')])
+      expect(toRelPaths(dependencies)).toStrictEqual([
+        'ignores/node_modules/dep-pkg/index.js',
+        'ignores/node_modules/dep-pkg/inner.js',
+      ])
+    })
+  }
 
   for (const mode of ['cachebust', 'cachebust-off-thread']) {
-    test(`tracks and re-evaluates a symlinked local package (${mode})`, async () => {
-      const root = fs.realpathSync(
-        fs.mkdtempSync(path.join(os.tmpdir(), 'fresh-import-workspace-')),
-      )
-      onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }))
-      const packageDir = path.join(root, 'utils')
-      const nodeModules = path.join(root, 'app', 'node_modules')
-      fs.mkdirSync(packageDir)
-      fs.mkdirSync(nodeModules, { recursive: true })
-      fs.writeFileSync(
-        path.join(packageDir, 'package.json'),
-        JSON.stringify({ name: 'utils', type: 'module', exports: './index.js' }),
-      )
-      fs.writeFileSync(path.join(packageDir, 'index.js'), "export * from './nested.js'\n")
-      fs.writeFileSync(
-        path.join(packageDir, 'nested.js'),
-        'globalThis.__depsTrackEvalCount = (globalThis.__depsTrackEvalCount ?? 0) + 1\n',
-      )
-      fs.symlinkSync(packageDir, path.join(nodeModules, 'utils'), 'junction')
-      const entry = path.join(root, 'app', 'entry.mjs')
-      fs.writeFileSync(entry, "import 'utils'\n")
-
-      const { deps1, deps2, evalCount } = await runHarness([mode, entry])
+    test(`tracks a symlinked workspace package and preserves dependency queries (${mode})`, async () => {
+      const { deps1, deps2, evalCount } = await runHarness([
+        mode,
+        fixture('workspace/app/entry.js'),
+      ])
       const expected = [
-        path.join(packageDir, 'index.js'),
-        path.join(packageDir, 'nested.js'),
-      ].sort()
-      expect(deps1.sort()).toStrictEqual(expected)
-      expect(deps2.sort()).toStrictEqual(expected)
+        'workspace/my_node_modules/utils/index.js',
+        'workspace/my_node_modules/utils/nested.js',
+        'workspace/my_node_modules/utils/plugin.js',
+      ]
+      expect(toRelPaths(deps1)).toStrictEqual(expected)
+      expect(toRelPaths(deps2)).toStrictEqual(expected)
       expect(evalCount).toBe(2)
     })
+
+    test(`ignores workspace imports from a pnpm-installed package (${mode})`, async () => {
+      const { deps1, deps2, evalCount } = await runHarness([
+        mode,
+        fixture('workspace/app/preset-entry.js'),
+      ])
+      expect(deps1).toStrictEqual([])
+      expect(deps2).toStrictEqual([])
+      expect(evalCount).toBe(1)
+    })
+
+    for (const kind of ['bare', 'relative']) {
+      test(`tracks a CommonJS dependency and reuses its cached module (${mode}, ${kind})`, async () => {
+        const { deps1, deps2, evalCount } = await runHarness([
+          mode,
+          fixture('workspace/app', `commonjs-${kind}-entry.js`),
+        ])
+        const expected = ['workspace/my_node_modules/utils-commonjs/index.cjs']
+        expect(toRelPaths(deps1)).toStrictEqual(expected)
+        expect(toRelPaths(deps2)).toStrictEqual(expected)
+        expect(evalCount).toBe(1)
+      })
+    }
   }
 
   test('deduplicates a diamond dependency', async () => {
