@@ -37,8 +37,8 @@ for (const mode of ['cachebust', 'cachebust-off-thread']) {
         fs.writeFileSync(entry, `import '${specifier}'\n`)
 
         const { deps1, deps2, evalCount } = await runHarness([mode, entry])
-        expect(deps1).toEqual([dependency])
-        expect(deps2).toEqual([dependency])
+        expect(deps1).toStrictEqual([dependency])
+        expect(deps2).toStrictEqual([dependency])
         // Tracking queries create fresh ESM URLs, but do not clear require.cache.
         expect(evalCount).toBe(1)
       })
@@ -56,8 +56,8 @@ for (const mode of ['cachebust', 'cachebust-off-thread']) {
       fs.writeFileSync(entry, "import 'preset'\n")
 
       const { deps1, deps2, evalCount } = await runHarness([mode, entry])
-      expect(deps1).toEqual([])
-      expect(deps2).toEqual([])
+      expect(deps1).toStrictEqual([])
+      expect(deps2).toStrictEqual([])
       // The installed parent is untagged and remains in Node's shared cache,
       // so its local child is outside the fresh graph too.
       expect(evalCount).toBe(1)

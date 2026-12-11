@@ -52,8 +52,8 @@ describe('deps tracking (native loader)', () => {
         path.join(packageDir, 'index.js'),
         path.join(packageDir, 'nested.js'),
       ].sort()
-      expect(deps1.sort()).toEqual(expected)
-      expect(deps2.sort()).toEqual(expected)
+      expect(deps1.sort()).toStrictEqual(expected)
+      expect(deps2.sort()).toStrictEqual(expected)
       expect(evalCount).toBe(2)
     })
   }

@@ -45,7 +45,7 @@ describe('trackResolved', () => {
         queryRE,
         (_context, dependency) => dependencies.push(dependency),
       )
-      expect(dependencies).toEqual([url])
+      expect(dependencies).toStrictEqual([url])
       expect(result.url).toContain(`${queryName}=1,config`)
     })
   }
@@ -73,7 +73,7 @@ describe('trackResolved', () => {
         queryRE,
         (_context, dependency) => dependencies.push(dependency),
       )
-      expect(dependencies).toEqual([])
+      expect(dependencies).toStrictEqual([])
       expect(result.url).toBe(url)
     })
   }
@@ -89,7 +89,7 @@ describe('trackResolved', () => {
       queryRE,
       (_context, dependency) => dependencies.push(dependency),
     )
-    expect(dependencies).toEqual([])
+    expect(dependencies).toStrictEqual([])
     expect(result.url).toBe(url)
   })
 })
