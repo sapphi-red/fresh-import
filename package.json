@@ -39,7 +39,7 @@
     "@types/node": "^25.9.13",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
-    "oxlint-tsgolint": "^0.25.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "rolldown": "^1.5.0",
     "tsdown": "^0.23.10",
     "typescript": "^6.0.3",
